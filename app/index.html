@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验日志 · Lab Notes</title>
+<style>
+  :root {
+    --bg: #f4f5f9; --panel: #ffffff; --border: #e9ebf2; --text: #1d2129;
+    --muted: #86909c; --accent: #4c6fff; --accent-soft: #eef1ff; --code-bg: #f4f5f9;
+    --shadow-sm: 0 1px 3px rgba(29,33,41,.05), 0 1px 2px rgba(29,33,41,.04);
+    --shadow-md: 0 4px 16px rgba(29,33,41,.07), 0 2px 6px rgba(29,33,41,.05);
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15161b; --panel:#1e2026; --border:#2c2f39; --text:#e6e8ee;
+            --muted:#7d8590; --accent:#7c96ff; --accent-soft:#252b40; --code-bg:#262932;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,.25); --shadow-md: 0 4px 16px rgba(0,0,0,.3); }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(134,144,156,.28); border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(134,144,156,.45); }
+  ::-webkit-scrollbar-track { background: transparent; }
+  body { font-family: -apple-system, "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; -webkit-font-smoothing: antialiased; }
+
+  /* ---------- Header ---------- */
+  header { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-sm); z-index: 10; }
+  header .logo { font-size: 17px; font-weight: 700; letter-spacing: .3px; margin-right: 8px; display: flex; align-items: center; gap: 7px; }
+  header .logo .grad { background: linear-gradient(120deg, var(--accent), #9b6bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header .stats { color: var(--muted); font-size: 12.5px; background: var(--code-bg); padding: 3px 10px; border-radius: 20px; }
+  header .tabs { display: flex; background: var(--code-bg); border-radius: 10px; padding: 3px; margin-left: 14px; }
+  header button { border: none; background: transparent; color: var(--muted); padding: 6px 15px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all .18s ease; }
+  header button.tab.active { background: var(--panel); color: var(--accent); box-shadow: var(--shadow-sm); }
+  header button.tab:not(.active):hover { color: var(--text); }
+  header #refreshBtn { margin-left: auto; border: 1px solid var(--border); color: var(--muted); }
+  header #refreshBtn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+  main { flex: 1; display: flex; min-height: 0; }
+
+  /* ---------- Sidebar ---------- */
+  #sidebar { width: 308px; flex: none; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  #searchBox { padding: 14px 14px 12px; position: relative; }
+  #searchBox::before { content: "🔍"; position: absolute; left: 26px; top: 50%; transform: translateY(-56%); font-size: 12px; opacity: .5; pointer-events: none; }
+  #searchBox input { width: 100%; padding: 9px 14px 9px 36px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 13.5px; outline: none; transition: all .18s ease; }
+  #searchBox input:focus { border-color: var(--accent); background: var(--panel); box-shadow: 0 0 0 3px var(--accent-soft); }
+  #tree { flex: 1; overflow-y: auto; padding: 2px 12px 40px; }
+  .day-head { padding: 14px 6px 8px; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; position: sticky; top: 0; background: linear-gradient(var(--panel) 85%, transparent); letter-spacing: .3px; }
+  .day-head .dotline { flex: 1; height: 1px; background: var(--border); }
+  .day-head .count { font-weight: 400; font-size: 11px; background: var(--code-bg); padding: 1px 7px; border-radius: 10px; }
+  .doc-item { padding: 9px 12px; margin: 2px 0; cursor: pointer; border-radius: 10px; font-size: 13.5px; line-height: 1.45; transition: all .15s ease; border: 1px solid transparent; }
+  .doc-item:hover { background: var(--accent-soft); transform: translateX(2px); }
+  .doc-item.active { background: var(--accent-soft); border-color: rgba(76,111,255,.25); box-shadow: var(--shadow-sm); }
+  .doc-item .type-tag { display: inline-block; font-size: 10.5px; padding: 1.5px 7px; border-radius: 6px; margin-right: 6px; color: #fff; vertical-align: 1px; }
+  .doc-item .time { color: var(--muted); font-size: 11.5px; margin-top: 3px; display: flex; align-items: center; gap: 4px; }
+  .snippet { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+  .snippet mark { background: #ffe58f; color: #5a4500; border-radius: 3px; padding: 0 2px; }
+
+  /* ---------- Doc view ---------- */
+  #content { flex: 1; position: relative; overflow: hidden; display: flex; }
+  #docView { flex: 1; overflow-y: auto; padding: 30px 40px 90px; }
+  #docView .empty { color: var(--muted); text-align: center; margin-top: 20vh; font-size: 15px; line-height: 2.1; }
+  .article-card { max-width: 860px; margin: 0 auto; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-md); padding: 38px 46px 46px; animation: rise .3s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .article-meta { color: var(--muted); font-size: 12.5px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border); letter-spacing: .3px; }
+  .md h1 { font-size: 25px; margin: 0 0 14px; letter-spacing: .2px; }
+  .md h2 { font-size: 18.5px; margin: 30px 0 12px; padding-left: 11px; border-left: 3.5px solid var(--accent); line-height: 1.3; }
+  .md h3 { font-size: 15.5px; margin: 22px 0 8px; }
+  .md h4 { font-size: 14.5px; margin: 16px 0 6px; }
+  .md p { margin: 10px 0; line-height: 1.85; font-size: 14.5px; }
+  .md ul, .md ol { margin: 10px 0 10px 24px; line-height: 1.85; font-size: 14.5px; }
+  .md li { margin: 4px 0; }
+  .md li::marker { color: var(--accent); }
+  .md code { background: var(--accent-soft); color: var(--accent); padding: 2px 7px; border-radius: 6px; font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  .md pre { background: var(--code-bg); color: var(--text); border: 1px solid var(--border); padding: 16px 18px; border-radius: 12px; overflow-x: auto; margin: 14px 0; }
+  .md pre code { background: none; padding: 0; font-size: 13px; line-height: 1.65; color: inherit; }
+  .md blockquote { border-left: 3px solid var(--accent); padding: 8px 16px; margin: 14px 0; color: var(--muted); background: var(--accent-soft); border-radius: 0 10px 10px 0; }
+  .md table { border-collapse: separate; border-spacing: 0; margin: 14px 0; width: 100%; font-size: 13.5px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .md th, .md td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 8px 13px; text-align: left; }
+  .md tr:last-child td { border-bottom: none; }
+  .md th:last-child, .md td:last-child { border-right: none; }
+  .md th { background: var(--code-bg); font-weight: 600; }
+  .md hr { border: none; border-top: 1px solid var(--border); margin: 26px 0; }
+  .md a { color: var(--accent); text-decoration: none; }
+  .md a:hover { text-decoration: underline; }
+  .md a.wikilink { border-bottom: 1px dashed var(--accent); cursor: pointer; }
+  .md img { max-width: 100%; border-radius: 10px; }
+  .md .task { list-style: none; margin-left: 4px; }
+
+  /* ---------- Graph view ---------- */
+  #graphView { flex: 1; display: none; position: relative; }
+  #graphCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #graphCanvas:active { cursor: grabbing; }
+  #graphHint { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); color: var(--muted); font-size: 12px; background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow-sm); padding: 6px 16px; border-radius: 20px; pointer-events: none; }
+  #graphLegend { position: absolute; top: 16px; left: 16px; background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow-md); border-radius: 12px; padding: 11px 15px; font-size: 12px; color: var(--muted); pointer-events: none; }
+  #graphLegend .lg { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  #graphLegend .dot { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2.5px color-mix(in srgb, currentColor 18%, transparent); }
+
+  @media (max-width: 800px) { #sidebar { width: 230px; } #docView { padding: 18px; } .article-card { padding: 24px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">📓 实验日志 <span class="grad">Lab Notes</span></div>
+  <div class="stats" id="stats"></div>
+  <div class="tabs">
+    <button id="btnList" class="tab active" onclick="switchView('list')">📋 列表</button>
+    <button id="btnGraph" class="tab" onclick="switchView('graph')">🕸 图谱</button>
+  </div>
+  <button id="refreshBtn" onclick="refreshAll()">⟳ 刷新</button>
+</header>
+<main>
+  <div id="sidebar">
+    <div id="searchBox"><input id="q" type="text" placeholder="搜索全部记录…"></div>
+    <div id="tree"></div>
+  </div>
+  <div id="content">
+    <div id="docView"><div class="empty">👈 从左侧选择一篇记录开始<br>在 Codex 里说「记一下」即可把当前对话存档到这里</div></div>
+    <div id="graphView">
+      <canvas id="graphCanvas"></canvas>
+      <div id="graphLegend"></div>
+      <div id="graphHint">拖拽节点 · 滚轮缩放 · 点击节点打开文档 · 实线=互相引用，虚线=共同标签</div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+let treeData = [];
+let currentKey = null;
+let currentView = 'list';
+let imgBase = '';
+
+const TYPE_COLORS = { '设计': '#4c6fff', '实验': '#22b07d', '调研': '#9b6bff', '排障': '#f0574f', '杂记': '#f7a83b' };
+const typeColor = t => TYPE_COLORS[t] || '#8a919e';
+
+// ---------- Markdown renderer ----------
+function inline(s) {
+  s = esc(s);
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
+    const u = /^(https?:|data:|\/)/.test(src) ? src : imgBase + encodeURI(src);
+    return '<img alt="' + alt + '" src="' + u + '">';
+  });
+  s = s.replace(/\[\[([^\]]+)\]\]/g, '<a class="wikilink" data-wl="$1">$1</a>');
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+  return s;
+}
+function renderMarkdown(src) {
+  src = src.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  let out = [], inCode = false, codeBuf = [], listDepth = 0, listType = [], para = [], tableRows = [], inQuote = false, quoteBuf = [];
+  const flushPara = () => { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
+  const flushTable = () => {
+    if (!tableRows.length) return;
+    let h = '<table>';
+    tableRows.forEach((cells, i) => {
+      if (cells.length === 1 && /^:?-{2,}:?$/.test(cells[0].trim())) return;
+      const tag = (i === 0) ? 'th' : 'td';
+      h += '<tr>' + cells.map(c => '<' + tag + '>' + inline(c.trim()) + '</' + tag + '>').join('') + '</tr>';
+    });
+    out.push(h + '</table>'); tableRows = [];
+  };
+  const flushList = () => { while (listDepth > 0) { out.push(listType.pop() === 'ol' ? '</ol>' : '</ul>'); listDepth--; } };
+  const flushQuote = () => { if (inQuote) { out.push('<blockquote>' + quoteBuf.map(inline).join('<br>') + '</blockquote>'); quoteBuf = []; inQuote = false; } };
+  const flushAll = () => { flushPara(); flushTable(); flushList(); flushQuote(); };
+
+  for (const raw of lines) {
+    const line = raw;
+    if (/^```/.test(line.trim())) {
+      if (inCode) { out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>'); codeBuf = []; inCode = false; }
+      else { flushAll(); inCode = true; }
+      continue;
+    }
+    if (inCode) { codeBuf.push(line); continue; }
+    const t = line.trim();
+    if (t === '') { flushAll(); continue; }
+    if (/^---+$|^\*\*\*+$/.test(t)) { flushAll(); out.push('<hr>'); continue; }
+    const hm = t.match(/^(#{1,4})\s+(.*)$/);
+    if (hm) { flushAll(); out.push('<h' + hm[1].length + '>' + inline(hm[2]) + '</h' + hm[1].length + '>'); continue; }
+    if (/^>\s?/.test(t)) { flushPara(); flushTable(); flushList(); inQuote = true; quoteBuf.push(t.replace(/^>\s?/, '')); continue; }
+    if (/^\|.*\|?$/.test(t) && t.includes('|')) {
+      flushPara(); flushList(); flushQuote();
+      tableRows.push(t.replace(/^\|/, '').replace(/\|$/, '').split('|'));
+      continue;
+    }
+    const lm = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+    if (lm) {
+      flushPara(); flushTable(); flushQuote();
+      const depth = Math.floor(lm[1].length / 2) + 1;
+      const type = /^\d/.test(lm[2]) ? 'ol' : 'ul';
+      while (listDepth < depth) { out.push('<' + type + '>'); listType.push(type); listDepth++; }
+      while (listDepth > depth) { out.push(listType.pop() === 'ol' ? '</ol>' : '</ul>'); listDepth--; }
+      const tm = lm[3].match(/^\[( |x|X)\]\s+(.*)$/);
+      if (tm) out.push('<li class="task">' + (tm[1].toLowerCase() === 'x' ? '☑' : '☐') + ' ' + inline(tm[2]) + '</li>');
+      else out.push('<li>' + inline(lm[3]) + '</li>');
+      continue;
+    }
+    flushTable(); flushList(); flushQuote();
+    para.push(t);
+  }
+  if (inCode) out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>');
+  flushAll();
+  return out.join('\n');
+}
+
+// ---------- List view ----------
+const weekday = d => ['周日','周一','周二','周三','周四','周五','周六'][new Date(d + 'T00:00:00').getDay()];
+const timeOf = file => { const m = file.match(/^(\d{2})(\d{2})/); return m ? m[1] + ':' + m[2] : ''; };
+
+async function loadAll(showToast) {
+  const res = await fetch('/api/tree');
+  treeData = await res.json();
+  let docCount = 0;
+  const html = treeData.map(g => {
+    docCount += g.docs.length;
+    const items = g.docs.map(d => {
+      const key = g.day + '/' + d.file;
+      return '<div class="doc-item' + (key === currentKey ? ' active' : '') + '" data-key="' + key + '" onclick="openDoc(\'' + g.day + '\',\'' + d.file + '\')">' +
+        (d.type ? '<span class="type-tag" style="background:' + typeColor(d.type) + '">' + esc(d.type) + '</span>' : '') + esc(d.title) +
+        '<div class="time">🕐 ' + timeOf(d.file) + '</div></div>';
+    }).join('');
+    return '<div class="day-group"><div class="day-head">' + g.day + ' · ' + weekday(g.day) + '<span class="dotline"></span><span class="count">' + g.docs.length + ' 篇</span></div>' + items + '</div>';
+  }).join('');
+  $('#tree').innerHTML = html || '<div style="padding:20px;color:var(--muted)">还没有记录</div>';
+  $('#stats').textContent = treeData.length + ' 天 · ' + docCount + ' 篇';
+  if (showToast) { const b = $('#refreshBtn'); b.textContent = '✓ 已刷新'; setTimeout(() => b.textContent = '⟳ 刷新', 1200); }
+}
+
+function refreshAll() {
+  loadAll(true);
+  if (currentView === 'graph') loadGraph();
+}
+
+async function openDoc(day, file, push) {
+  if (currentView !== 'list') switchView('list');
+  const res = await fetch('/api/doc?day=' + encodeURIComponent(day) + '&file=' + encodeURIComponent(file));
+  if (!res.ok) return;
+  const d = await res.json();
+  currentKey = day + '/' + file;
+  imgBase = '/files/' + day + '/';
+  $('#docView').innerHTML = '<div class="article-card"><div class="article-meta">📅 ' + day + ' · ' + weekday(day) + (timeOf(file) ? ' · 🕐 ' + timeOf(file) : '') + '</div><div class="md">' + renderMarkdown(d.content) + '</div></div>';
+  $('#docView').scrollTop = 0;
+  document.querySelectorAll('.doc-item').forEach(el => el.classList.toggle('active', el.dataset.key === currentKey));
+  if (push !== false) location.hash = encodeURIComponent(day) + '/' + encodeURIComponent(file);
+}
+
+$('#content').addEventListener('click', e => {
+  const a = e.target.closest('a.wikilink');
+  if (!a) return;
+  e.preventDefault();
+  const title = a.dataset.wl;
+  for (const g of treeData) for (const d of g.docs) {
+    if (d.title === title || d.file.replace(/\.md$/, '') === title) { openDoc(g.day, d.file); return; }
+  }
+});
+
+// ---------- Search ----------
+let searchTimer = null;
+$('#q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(doSearch, 300); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(searchTimer); doSearch(); } });
+
+async function doSearch() {
+  const q = $('#q').value.trim();
+  if (!q) { loadAll(); return; }
+  const res = await fetch('/api/search?q=' + encodeURIComponent(q));
+  const hits = await res.json();
+  $('#tree').innerHTML = hits.map(h =>
+    '<div class="day-group"><div class="day-head">' + h.day + ' · ' + weekday(h.day) + '<span class="dotline"></span></div>' +
+    '<div class="doc-item" data-key="' + h.day + '/' + h.file + '" onclick="openDoc(\'' + h.day + '\',\'' + h.file + '\')">' +
+    (h.type ? '<span class="type-tag" style="background:' + typeColor(h.type) + '">' + esc(h.type) + '</span>' : '') + esc(h.title) +
+    '<div class="snippet">' + h.snippet + '</div></div></div>'
+  ).join('') || '<div style="padding:20px;color:var(--muted)">没有找到「' + esc(q) + '」相关记录</div>';
+}
+
+// ---------- Graph view ----------
+let sim = { nodes: [], links: [], raf: null, alpha: 0 };
+let cam = { x: 0, y: 0, k: 1 };
+let dragNode = null, panStart = null, hoverNode = null, movedDist = 0;
+
+function switchView(v) {
+  currentView = v;
+  $('#btnList').classList.toggle('active', v === 'list');
+  $('#btnGraph').classList.toggle('active', v === 'graph');
+  $('#docView').style.display = v === 'list' ? 'block' : 'none';
+  $('#graphView').style.display = v === 'graph' ? 'block' : 'none';
+  if (v === 'graph') loadGraph();
+  else if (sim.raf) { cancelAnimationFrame(sim.raf); sim.raf = null; }
+}
+
+async function loadGraph() {
+  const res = await fetch('/api/graph');
+  const g = await res.json();
+  const byId = {};
+  sim.nodes = g.nodes.map(n => ({ ...n, x: (Math.random() - 0.5) * 700, y: (Math.random() - 0.5) * 500, vx: 0, vy: 0 }));
+  sim.nodes.forEach(n => byId[n.id] = n);
+  sim.links = g.links.map(l => ({ ...l, s: byId[l.source], t: byId[l.target] })).filter(l => l.s && l.t);
+  const canvas = $('#graphCanvas');
+  const r = canvas.parentElement.getBoundingClientRect();
+  cam = { x: r.width / 2, y: r.height / 2, k: 1 };
+  const types = [...new Set(sim.nodes.map(n => n.type || '未分类'))];
+  $('#graphLegend').innerHTML = types.map(t => '<div class="lg" style="color:' + typeColor(t) + '"><span class="dot" style="background:' + typeColor(t) + '"></span><span style="color:var(--muted)">' + esc(t) + '</span></div>').join('');
+  sim.alpha = 1;
+  if (sim.raf) cancelAnimationFrame(sim.raf);
+  tickGraph();
+}
+
+function tickGraph() {
+  const nodes = sim.nodes, links = sim.links, alpha = sim.alpha;
+  const REP = 6000, REST = 150;
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      let dx = nodes[j].x - nodes[i].x, dy = nodes[j].y - nodes[i].y;
+      let d2 = dx * dx + dy * dy || 0.01, d = Math.sqrt(d2);
+      let f = REP * alpha / d2;
+      dx /= d; dy /= d;
+      nodes[i].vx -= dx * f; nodes[i].vy -= dy * f;
+      nodes[j].vx += dx * f; nodes[j].vy += dy * f;
+    }
+  }
+  for (const l of links) {
+    let dx = l.t.x - l.s.x, dy = l.t.y - l.s.y;
+    let d = Math.sqrt(dx * dx + dy * dy) || 1;
+    let f = (d - REST) * (l.kind === 'link' ? 0.03 : 0.012) * alpha;
+    dx /= d; dy /= d;
+    l.s.vx += dx * f; l.s.vy += dy * f;
+    l.t.vx -= dx * f; l.t.vy -= dy * f;
+  }
+  for (const n of nodes) {
+    n.vx += -n.x * 0.008 * alpha; n.vy += -n.y * 0.008 * alpha;
+    n.vx *= 0.82; n.vy *= 0.82;
+    if (n !== dragNode) { n.x += n.vx; n.y += n.vy; }
+  }
+  sim.alpha = Math.max(0.05, alpha * 0.996);
+  drawGraph();
+  sim.raf = requestAnimationFrame(tickGraph);
+}
+
+function drawGraph() {
+  const canvas = $('#graphCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const styles = getComputedStyle(document.body);
+  const cText = styles.getPropertyValue('--text').trim();
+  const cMuted = styles.getPropertyValue('--muted').trim();
+  const cAccent = styles.getPropertyValue('--accent').trim();
+  const cPanel = styles.getPropertyValue('--panel').trim();
+  const cBg = styles.getPropertyValue('--bg').trim();
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = cBg; ctx.fillRect(0, 0, w, h);
+  ctx.translate(cam.x, cam.y);
+  ctx.scale(cam.k, cam.k);
+  ctx.lineCap = 'round';
+  const neighbors = new Set();
+  if (hoverNode) { neighbors.add(hoverNode); sim.links.forEach(l => { if (l.s === hoverNode) neighbors.add(l.t); if (l.t === hoverNode) neighbors.add(l.s); }); }
+  for (const l of sim.links) {
+    const dim = hoverNode && !(neighbors.has(l.s) && neighbors.has(l.t));
+    ctx.strokeStyle = l.kind === 'link' ? cAccent : cMuted;
+    ctx.globalAlpha = dim ? 0.05 : (l.kind === 'link' ? 0.55 : 0.25);
+    ctx.lineWidth = l.kind === 'link' ? 2 : 1.2;
+    ctx.setLineDash(l.kind === 'tag' ? [3, 5] : []);
+    ctx.beginPath(); ctx.moveTo(l.s.x, l.s.y); ctx.lineTo(l.t.x, l.t.y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  for (const n of sim.nodes) {
+    const isCur = (n.id === currentKey);
+    const dim = hoverNode && !neighbors.has(n);
+    const r = isCur ? 11 : (n === hoverNode ? 10 : 8.5);
+    ctx.globalAlpha = dim ? 0.12 : 1;
+    ctx.shadowColor = typeColor(n.type); ctx.shadowBlur = dim ? 0 : 14;
+    ctx.fillStyle = typeColor(n.type);
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = cPanel; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.stroke();
+    if (isCur || n === hoverNode) { ctx.strokeStyle = cAccent; ctx.lineWidth = 2; ctx.globalAlpha = dim ? 0.12 : 0.85; ctx.beginPath(); ctx.arc(n.x, n.y, r + 5, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.globalAlpha = dim ? 0.12 : 1;
+    const label = n.title.length > 14 ? n.title.slice(0, 13) + '…' : n.title;
+    ctx.font = (n === hoverNode ? '600 ' : '') + '12px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4; ctx.strokeStyle = cBg;
+    ctx.strokeText(label, n.x, n.y + r + 15);
+    ctx.fillStyle = cText; ctx.fillText(label, n.x, n.y + r + 15);
+    ctx.font = '10px sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = cBg;
+    ctx.strokeText(n.day.slice(5), n.x, n.y + r + 28);
+    ctx.fillStyle = cMuted; ctx.fillText(n.day.slice(5), n.x, n.y + r + 28);
+  }
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+}
+
+function canvasPos(e) {
+  const r = $('#graphCanvas').getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function toWorld(p) { return { x: (p.x - cam.x) / cam.k, y: (p.y - cam.y) / cam.k }; }
+function toWorldOf(e) { return toWorld(canvasPos(e)); }
+function hitNode(wp) {
+  for (let i = sim.nodes.length - 1; i >= 0; i--) {
+    const n = sim.nodes[i];
+    const dx = wp.x - n.x, dy = wp.y - n.y;
+    if (dx * dx + dy * dy < 144) return n;
+  }
+  return null;
+}
+
+const canvas = $('#graphCanvas');
+canvas.addEventListener('mousedown', e => {
+  const wp = toWorldOf(e);
+  dragNode = hitNode(wp);
+  if (!dragNode) panStart = { p: canvasPos(e), cam: { ...cam } };
+  movedDist = 0;
+});
+window.addEventListener('mousemove', e => {
+  if (currentView !== 'graph') return;
+  const p = canvasPos(e), wp = toWorld(p);
+  if (dragNode) {
+    movedDist += Math.abs(e.movementX) + Math.abs(e.movementY);
+    dragNode.x = wp.x; dragNode.y = wp.y; dragNode.vx = 0; dragNode.vy = 0;
+  } else if (panStart) {
+    cam.x = panStart.cam.x + (p.x - panStart.p.x);
+    cam.y = panStart.cam.y + (p.y - panStart.p.y);
+  } else {
+    hoverNode = hitNode(wp);
+    canvas.style.cursor = hoverNode ? 'pointer' : 'grab';
+  }
+});
+window.addEventListener('mouseup', () => {
+  if (dragNode && movedDist < 5) { const [day, ...rest] = dragNode.id.split('/'); openDoc(day, rest.join('/')); }
+  dragNode = null; panStart = null;
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = canvasPos(e);
+  const k2 = Math.min(3, Math.max(0.3, cam.k * (e.deltaY < 0 ? 1.12 : 0.89)));
+  cam.x = p.x - (p.x - cam.x) * (k2 / cam.k);
+  cam.y = p.y - (p.y - cam.y) * (k2 / cam.k);
+  cam.k = k2;
+}, { passive: false });
+
+// ---------- Boot ----------
+window.addEventListener('hashchange', () => {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.includes('/')) { const [day, ...rest] = h.split('/'); openDoc(day, rest.join('/'), false); }
+});
+
+loadAll().then(() => {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.includes('/')) { const [day, ...rest] = h.split('/'); openDoc(day, rest.join('/'), false); }
+  else if (treeData.length && treeData[0].docs.length) openDoc(treeData[0].day, treeData[0].docs[0].file, false);
+});
+</script>
+</body>
+</html>
+
